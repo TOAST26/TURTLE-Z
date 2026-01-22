@@ -1,0 +1,212 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Turtle Z</title>
+
+<style>
+body {
+margin:0;
+font-family:Arial, sans-serif;
+background:#062f2f;
+color:white;
+text-align:center;
+}
+header {
+background:#0a5c3a;
+padding:20px;
+font-size:36px;
+font-weight:bold;
+}
+#home {
+padding:30px;
+}
+#home img {
+width:300px;
+max-width:90%;
+border-radius:20px;
+border:4px solid #4caf50;
+}
+button {
+padding:12px 18px;
+margin:6px;
+font-size:16px;
+border:none;
+border-radius:12px;
+cursor:pointer;
+background:#2e7d32;
+color:white;
+}
+button:hover { background:#43a047; }
+
+canvas {
+display:none;
+margin:15px auto;
+background:black;
+border:4px solid #66bb6a;
+border-radius:14px;
+}
+
+#shop {
+background:#0a5c3a;
+padding:10px;
+}
+
+#mobile {
+display:flex;
+justify-content:center;
+gap:10px;
+margin-bottom:10px;
+}
+#mobile button {
+width:60px;
+height:60px;
+font-size:24px;
+}
+</style>
+</head>
+
+<body>
+
+<header>🐢 TURTLE Z</header>
+
+<div id="home">
+<img src="https://upload.wikimedia.org/wikipedia/commons/6/6e/Green_sea_turtle_swimming_over_coral_reefs_in_Kona.jpg">
+<h2>Welcome to Turtle Z</h2>
+<button onclick="showGames()">Play</button>
+</div>
+
+<div id="shop" style="display:none;">
+🪙 Coins: <span id="coins">0</span><br>
+<button onclick="buySkin('green',0)">Green (Free)</button>
+<button onclick="buySkin('blue',50)">Blue (50)</button>
+<button onclick="buySkin('gold',100)">Gold (100)</button>
+</div>
+
+<div id="menu" style="display:none;">
+<button onclick="startGame('territory')">🐢 Turtle Territory</button>
+<button onclick="startGame('trail')">🐍 Turtle Trail</button>
+<button onclick="startGame('arena')">⚔️ Turtle Arena</button>
+</div>
+
+<canvas id="game" width="800" height="500"></canvas>
+
+<div id="mobile" style="display:none;">
+<button ontouchstart="setDir(0,-1)">⬆️</button>
+<button ontouchstart="setDir(-1,0)">⬅️</button>
+<button ontouchstart="setDir(1,0)">➡️</button>
+<button ontouchstart="setDir(0,1)">⬇️</button>
+</div>
+
+<script>
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+
+let game="";
+let coins = Number(localStorage.getItem("tzCoins")) || 0;
+let skin = localStorage.getItem("tzSkin") || "green";
+let owned = JSON.parse(localStorage.getItem("tzOwned")) || ["green"];
+
+const skins = {
+green:"#4caf50",
+blue:"#2196f3",
+gold:"#ffca28"
+};
+
+let player, enemy, food, trail, territory;
+let dx=0, dy=0;
+
+function showGames(){
+document.getElementById("home").style.display="none";
+document.getElementById("menu").style.display="block";
+document.getElementById("shop").style.display="block";
+}
+
+function startGame(g){
+game=g;
+player={x:400,y:250};
+enemy={x:100,y:100};
+food={x:Math.random()*760+20,y:Math.random()*460+20};
+trail=[{x:player.x,y:player.y}];
+territory=[];
+canvas.style.display="block";
+document.getElementById("mobile").style.display="flex";
+}
+
+function buySkin(s,c){
+if(owned.includes(s)){ skin=s; save(); return; }
+if(coins>=c){
+coins-=c;
+owned.push(s);
+skin=s;
+save();
+} else alert("Not enough coins");
+}
+
+function save(){
+localStorage.setItem("tzCoins",coins);
+localStorage.setItem("tzSkin",skin);
+localStorage.setItem("tzOwned",JSON.stringify(owned));
+}
+
+function setDir(x,y){ dx=x; dy=y; }
+
+document.addEventListener("keydown",e=>{
+if(e.key==="ArrowUp"||e.key==="w")setDir(0,-1);
+if(e.key==="ArrowDown"||e.key==="s")setDir(0,1);
+if(e.key==="ArrowLeft"||e.key==="a")setDir(-1,0);
+if(e.key==="ArrowRight"||e.key==="d")setDir(1,0);
+});
+
+function drawTurtle(x,y,color){
+ctx.fillStyle=color;
+ctx.beginPath(); ctx.arc(x,y,14,0,Math.PI*2); ctx.fill();
+ctx.beginPath(); ctx.arc(x+14,y,6,0,Math.PI*2); ctx.fill();
+}
+
+function loop(){
+ctx.clearRect(0,0,800,500);
+if(!game){ requestAnimationFrame(loop); return; }
+
+player.x+=dx*3;
+player.y+=dy*3;
+
+coins+=0.05;
+save();
+document.getElementById("coins").innerText=Math.floor(coins);
+
+if(game==="territory"){
+territory.push({x:player.x,y:player.y});
+ctx.fillStyle="#1de9b6";
+territory.forEach(t=>ctx.fillRect(t.x,t.y,6,6));
+}
+
+if(game==="trail"){
+trail.unshift({x:player.x,y:player.y});
+if(Math.hypot(player.x-food.x,player.y-food.y)<15){
+coins+=5;
+food={x:Math.random()*760+20,y:Math.random()*460+20};
+} else trail.pop();
+ctx.fillStyle="yellow";
+ctx.beginPath(); ctx.arc(food.x,food.y,6,0,Math.PI*2); ctx.fill();
+trail.forEach(s=>drawTurtle(s.x,s.y,skins[skin]));
+}
+
+if(game==="arena"){
+enemy.x+=(player.x-enemy.x)*0.02;
+enemy.y+=(player.y-enemy.y)*0.02;
+drawTurtle(enemy.x,enemy.y,"red");
+if(Math.hypot(player.x-enemy.x,player.y-enemy.y)<18) game="";
+}
+
+drawTurtle(player.x,player.y,skins[skin]);
+requestAnimationFrame(loop);
+}
+loop();
+
+document.getElementById("coins").innerText=Math.floor(coins);
+</script>
+
+</body>
+</html>
